@@ -1,0 +1,36 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100vh;
+  background-color: #050811;
+  color: #f8fafc;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Otomatis rapi di layar HP (lebar <= 640px) */
+@media (max-width: 640px) {
+  h1 {
+    font-size: 18px !important;
+  }
+  button {
+    min-height: 44px; /* Biar tombol enak disentuh jari di HP */
+  }
+  section {
+    gap: 12px !important;
+  }
+}
+
+/* Otomatis nyaman di layar Tablet (641px - 1024px) */
+@media (min-width: 641px) and (max-width: 1024px) {
+  h1 {
+    font-size: 20px !important;
+  }
+}
