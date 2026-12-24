@@ -1,95 +1,95 @@
-import React, { useState, useEffect } from "react";
-import {
-  Activity,
-  Power,
-  ShieldAlert,
-  TrendingUp,
-  LogOut,
-  BarChart3,
-  Bot,
-  Lock,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
 
 const BRIDGE_URL = "http://localhost:8088";
 
-const FALLBACK_BOTS = [
-  {
-    id: 1,
-    name: "SRZ",
-    pair: "XAUUSD",
-    broker: "HFM",
-    status: "ON",
-    pnl: 145.2,
-    trades: 6,
+// Metadata tampilan default (akan di-merge otomatis dengan data live dari bridge/server.js)
+const BOT_META = {
+  1: {
+    subtitle: "S/R Zone Rejection + ATR Trail",
+    magic: "888102",
+    account: "Valetax Cent #1",
+    preset: "SNIPER",
+    lotSl: "0.02 / 400 pts",
+    winRate: "78.6%",
+    accent: "#06b6d4",
+    glow: "rgba(6, 182, 212, 0.28)",
   },
-  {
-    id: 2,
-    name: "FollowMoney",
-    pair: "XAUUSD",
-    broker: "HFM",
-    status: "ON",
-    pnl: 88.5,
-    trades: 4,
+  2: {
+    subtitle: "Liquidity Sweep + EMA 185",
+    magic: "888101",
+    account: "HFM Cent #1",
+    preset: "ANDALAN",
+    lotSl: "0.03 / 500 pts",
+    winRate: "74.2%",
+    accent: "#10b981",
+    glow: "rgba(16, 185, 129, 0.30)",
   },
-  {
-    id: 3,
-    name: "Jsodiq88FollowDestiny",
-    pair: "XAUUSD",
-    broker: "Valetax",
-    status: "OFF",
-    pnl: -12.4,
-    trades: 2,
+  3: {
+    subtitle: "Trend Follow + Trailing BE+",
+    magic: "888103",
+    account: "Valetax Cent #2",
+    preset: "DEFAULT",
+    lotSl: "0.02 / 500 pts",
+    winRate: "68.5%",
+    accent: "#8b5cf6",
+    glow: "rgba(139, 92, 246, 0.25)",
   },
-  {
-    id: 4,
-    name: "Jsodiq88_SMC_PRO",
-    pair: "XAUUSD",
-    broker: "Valetax",
-    status: "ON",
-    pnl: 210.0,
-    trades: 5,
+  4: {
+    subtitle: "BOS / CHoCH + Order Block",
+    magic: "888104",
+    account: "Valetax Cent #1",
+    preset: "PRO RACIK",
+    lotSl: "0.02 / 450 pts",
+    winRate: "71.4%",
+    accent: "#a855f7",
+    glow: "rgba(168, 85, 247, 0.28)",
   },
-  {
-    id: 5,
-    name: "Koboi",
-    pair: "XAUUSD",
-    broker: "HFM",
-    status: "ON",
-    pnl: 64.8,
-    trades: 3,
+  5: {
+    subtitle: "Momentum Breakout Scalper",
+    magic: "888105",
+    account: "HFM Cent #2",
+    preset: "AGRESIF",
+    lotSl: "0.02 / 600 pts",
+    winRate: "69.0%",
+    accent: "#0ea5e9",
+    glow: "rgba(14, 165, 233, 0.25)",
   },
-  {
-    id: 6,
-    name: "SMC PRO",
-    pair: "XAUUSD",
-    broker: "Valetax",
-    status: "ON",
-    pnl: 95.0,
-    trades: 4,
+  6: {
+    subtitle: "SMC Liquidity + Auto-SL",
+    magic: "888106",
+    account: "Valetax Cent #1",
+    preset: "SNIPER",
+    lotSl: "0.02 / 400 pts",
+    winRate: "73.1%",
+    accent: "#14b8a6",
+    glow: "rgba(20, 184, 166, 0.25)",
   },
-];
+};
 
-export default function JsodiqTerminal() {
-  const [role, setRole] = useState(null); // "USER" | "ADMIN" | null
-  const [pin, setPin] = useState("");
-  const [bots, setBots] = useState(FALLBACK_BOTS);
-  const [period, setPeriod] = useState("Harian");
-  const [connected, setConnected] = useState(false);
+export default function JsodiqTerminal({ role = "ADMIN", onLogout }) {
+  const [bots, setBots] = useState([]);
+  const [bridgeLive, setBridgeLive] = useState(false);
+  const [manageManual, setManageManual] = useState(true);
+  const [autoSLPts, setAutoSLPts] = useState(750);
+  const [rekapMode, setRekapMode] = useState("Harian");
 
-  // Ambil data live dari Bridge setiap 2 detik
   const fetchBots = async () => {
     try {
       const res = await fetch(`${BRIDGE_URL}/api/bots`);
-      if (!res.ok) throw new Error("Bridge error");
+      if (!res.ok) throw new Error("Bridge offline");
       const data = await res.json();
       if (data.ok && Array.isArray(data.bots)) {
         setBots(data.bots);
-        setConnected(true);
+        if (typeof data.manageManual === "boolean") {
+          setManageManual(data.manageManual);
+        }
+        if (typeof data.autoSLPts === "number") {
+          setAutoSLPts(data.autoSLPts);
+        }
+        setBridgeLive(true);
       }
-    } catch (err) {
-      setConnected(false);
+    } catch {
+      setBridgeLive(false);
     }
   };
 
@@ -99,12 +99,7 @@ export default function JsodiqTerminal() {
     return () => clearInterval(timer);
   }, []);
 
-  const handleLogin = (selectedRole) => {
-    setRole(selectedRole);
-    setPin("");
-  };
-
-  const toggleBot = async (id) => {
+  const handleToggleBot = async (id) => {
     if (role !== "ADMIN") return;
     try {
       const res = await fetch(`${BRIDGE_URL}/api/toggle`, {
@@ -113,11 +108,29 @@ export default function JsodiqTerminal() {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-      if (data.ok) {
-        fetchBots();
+      if (data.ok && data.bot) {
+        setBots((prev) => prev.map((b) => (b.id === id ? data.bot : b)));
       }
-    } catch (err) {
-      console.error("Gagal toggle bot:", err);
+    } catch {
+      setBridgeLive(false);
+    }
+  };
+
+  const handleToggleManageManual = async () => {
+    if (role !== "ADMIN") return;
+    try {
+      const res = await fetch(`${BRIDGE_URL}/api/manage-manual`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoSLPts }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setManageManual(data.manageManual);
+        if (typeof data.autoSLPts === "number") setAutoSLPts(data.autoSLPts);
+      }
+    } catch {
+      setBridgeLive(false);
     }
   };
 
@@ -126,191 +139,235 @@ export default function JsodiqTerminal() {
     try {
       const res = await fetch(`${BRIDGE_URL}/api/close-all`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
       });
       const data = await res.json();
-      if (data.ok) {
-        fetchBots();
+      if (data.ok && Array.isArray(data.bots)) {
+        setBots(data.bots);
       }
-    } catch (err) {
-      console.error("Gagal close all:", err);
+    } catch {
+      setBridgeLive(false);
     }
   };
 
-  const totalPnl = bots.reduce((acc, b) => acc + b.pnl, 0);
+  const totalPnL = bots.reduce((sum, b) => sum + (Number(b.pnl) || 0), 0);
   const activeCount = bots.filter((b) => b.status === "ON").length;
-  const multiplier = period === "Harian" ? 1 : period === "Bulanan" ? 18 : 210;
-
-  if (!role) {
-    return (
-      <div style={styles.loginPage}>
-        <div style={styles.loginCard}>
-          <div style={styles.brandBadge}>
-            <Activity size={18} color="#00f0ff" />
-            <span>JSODIQ888 TERMINAL</span>
-          </div>
-          <h1 style={styles.loginTitle}>Live Bot Control HUD</h1>
-          <p style={styles.loginSub}>
-            Pilih mode akses untuk memantau 5 bot XAUUSD MT5.
-          </p>
-          <input
-            type="password"
-            placeholder="PIN (opsional untuk preview)"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            style={styles.input}
-          />
-          <div style={styles.loginButtons}>
-            <button style={styles.btnUser} onClick={() => handleLogin("USER")}>
-              Masuk sebagai USER
-            </button>
-            <button
-              style={styles.btnAdmin}
-              onClick={() => handleLogin("ADMIN")}
-            >
-              <Lock size={15} /> Masuk sebagai ADMIN
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={styles.page}>
-      <header style={styles.header}>
-        <div>
-          <div style={styles.brandRow}>
-            <Activity size={20} color="#00f0ff" />
-            <h1 style={styles.title}>JSODIQ888 TERMINAL</h1>
-            <span
-              style={role === "ADMIN" ? styles.badgeAdmin : styles.badgeUser}
-            >
-              {role}
-            </span>
-            <span style={connected ? styles.badgeOnline : styles.badgeOffline}>
-              {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
-              {connected ? "BRIDGE LIVE" : "OFFLINE"}
-            </span>
+      {/* Top Navbar */}
+      <header style={styles.navbar}>
+        <div style={styles.navLeft}>
+          <div style={styles.iconBox}>&gt;_</div>
+          <div>
+            <div style={styles.brandRow}>
+              <h1 style={styles.brandTitle}>JSODIQ888 TERMINAL</h1>
+              <span
+                style={{
+                  ...styles.liveBadge,
+                  color: bridgeLive ? "#34d399" : "#fb7185",
+                  borderColor: bridgeLive
+                    ? "rgba(16, 185, 129, 0.5)"
+                    : "rgba(244, 63, 94, 0.5)",
+                  backgroundColor: bridgeLive
+                    ? "rgba(16, 185, 129, 0.14)"
+                    : "rgba(244, 63, 94, 0.14)",
+                }}
+              >
+                {bridgeLive ? "BRIDGE LIVE" : "OFFLINE"}
+              </span>
+            </div>
+            <div style={styles.brandSub}>
+              Live Monitoring &amp; Remote Control • {bots.length} Bot XAUUSD
+            </div>
           </div>
-          <p style={styles.subtitle}>
-            Live Monitoring & Remote Control • 5 Bot XAUUSD
-          </p>
         </div>
 
-        <div style={styles.headerActions}>
+        <div style={styles.navRight}>
           {role === "ADMIN" && (
-            <button style={styles.btnCloseAll} onClick={handleCloseAll}>
-              <ShieldAlert size={16} /> CLOSE ALL & OFF
+            <>
+              <button
+                onClick={handleToggleManageManual}
+                style={{
+                  ...styles.navBtn,
+                  borderColor: manageManual
+                    ? "rgba(16, 185, 129, 0.6)"
+                    : "rgba(100, 116, 139, 0.5)",
+                  color: manageManual ? "#34d399" : "#94a3b8",
+                  backgroundColor: manageManual
+                    ? "rgba(16, 185, 129, 0.12)"
+                    : "rgba(30, 41, 59, 0.6)",
+                }}
+              >
+                MANAGE MANUAL: {manageManual ? "ON" : "OFF"} ({autoSLPts} pts)
+              </button>
+              <button onClick={handleCloseAll} style={styles.closeAllBtn}>
+                CLOSE ALL &amp; OFF
+              </button>
+            </>
+          )}
+          <div style={styles.adminPill}>{role}</div>
+          {onLogout && (
+            <button onClick={onLogout} style={styles.logoutBtn}>
+              Keluar
             </button>
           )}
-          <button style={styles.btnLogout} onClick={() => setRole(null)}>
-            <LogOut size={16} /> Keluar
-          </button>
         </div>
       </header>
 
-      <section style={styles.statsGrid}>
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>
-            <TrendingUp size={15} color="#00ff9d" /> Profit / Loss ({period})
-          </div>
+      {/* Ringkasan Atas */}
+      <section style={styles.summaryGrid}>
+        <div style={styles.summaryCard}>
+          <div style={styles.summaryLabel}>Profit / Loss ({rekapMode})</div>
           <div
             style={{
-              ...styles.statValue,
-              color: totalPnl >= 0 ? "#00ff9d" : "#ff4d6d",
+              ...styles.summaryValue,
+              color: totalPnL >= 0 ? "#34d399" : "#fb7185",
             }}
           >
-            {totalPnl >= 0 ? "+" : ""}${(totalPnl * multiplier).toFixed(2)}
+            {totalPnL >= 0
+              ? `+$${totalPnL.toFixed(2)}`
+              : `-$${Math.abs(totalPnL).toFixed(2)}`}
           </div>
         </div>
 
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>
-            <Bot size={15} color="#00f0ff" /> Bot Aktif
-          </div>
-          <div style={{ ...styles.statValue, color: "#00f0ff" }}>
+        <div style={styles.summaryCard}>
+          <div style={styles.summaryLabel}>Bot Aktif</div>
+          <div style={{ ...styles.summaryValue, color: "#38bdf8" }}>
             {activeCount} / {bots.length}
           </div>
         </div>
 
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>
-            <BarChart3 size={15} color="#a78bfa" /> Rekap Performa
-          </div>
-          <div style={styles.periodTabs}>
-            {["Harian", "Bulanan", "Tahunan"].map((item) => (
+        <div style={styles.summaryCard}>
+          <div style={styles.summaryLabel}>Rekap Performa</div>
+          <div style={styles.rekapRow}>
+            {["Harian", "Bulanan", "Tahunan"].map((mode) => (
               <button
-                key={item}
-                onClick={() => setPeriod(item)}
-                style={period === item ? styles.tabActive : styles.tab}
+                key={mode}
+                onClick={() => setRekapMode(mode)}
+                style={{
+                  ...styles.rekapBtn,
+                  ...(rekapMode === mode ? styles.rekapBtnActive : {}),
+                }}
               >
-                {item}
+                {mode}
               </button>
             ))}
           </div>
         </div>
       </section>
 
+      {/* Grid Kartu Bot (3 Kolom Rapi, Glow Neon + Inner Box) */}
       <section style={styles.botGrid}>
-        {bots.map((bot) => (
-          <div
-            key={bot.id}
-            style={{
-              ...styles.botCard,
-              borderColor: bot.status === "ON" ? "#00f0ff66" : "#334155",
-              boxShadow:
-                bot.status === "ON" ? "0 0 18px rgba(0,240,255,0.12)" : "none",
-            }}
-          >
-            <div style={styles.botHeader}>
-              <div>
-                <div style={styles.botName}>{bot.name}</div>
-                <div style={styles.botMeta}>
-                  {bot.pair} • {bot.broker}
-                </div>
-              </div>
-              <span
-                style={bot.status === "ON" ? styles.statusOn : styles.statusOff}
-              >
-                {bot.status}
-              </span>
-            </div>
+        {bots.map((bot) => {
+          const isOn = bot.status === "ON";
+          const pnl = Number(bot.pnl) || 0;
+          const meta = BOT_META[bot.id] || {
+            subtitle: `${bot.pair} • ${bot.broker}`,
+            magic: `88810${bot.id}`,
+            account: `${bot.broker} Cent`,
+            preset: "DEFAULT",
+            lotSl: "0.02 / 500 pts",
+            winRate: "70.0%",
+            accent: "#06b6d4",
+            glow: "rgba(6, 182, 212, 0.25)",
+          };
 
-            <div style={styles.botBody}>
-              <div>
-                <div style={styles.metaLabel}>Floating / {period}</div>
-                <div
-                  style={{
-                    ...styles.botPnl,
-                    color: bot.pnl >= 0 ? "#00ff9d" : "#ff4d6d",
-                  }}
-                >
-                  {bot.pnl >= 0 ? "+" : ""}${(bot.pnl * multiplier).toFixed(2)}
-                </div>
-              </div>
-              <div>
-                <div style={styles.metaLabel}>Total Trade</div>
-                <div style={styles.botTrades}>{bot.trades * multiplier}</div>
-              </div>
-            </div>
+          const cardBorder = isOn ? meta.accent : "rgba(71, 85, 105, 0.45)";
+          const cardShadow = isOn
+            ? `0 0 18px ${meta.glow}, inset 0 0 12px rgba(255,255,255,0.02)`
+            : "0 4px 12px rgba(0,0,0,0.35)";
 
-            <button
-              onClick={() => toggleBot(bot.id)}
-              disabled={role !== "ADMIN"}
+          return (
+            <div
+              key={bot.id}
               style={{
-                ...styles.btnToggle,
-                opacity: role === "ADMIN" ? 1 : 0.45,
-                cursor: role === "ADMIN" ? "pointer" : "not-allowed",
-                background: bot.status === "ON" ? "#ff4d6d22" : "#00ff9d22",
-                color: bot.status === "ON" ? "#ff4d6d" : "#00ff9d",
-                borderColor: bot.status === "ON" ? "#ff4d6d66" : "#00ff9d66",
+                ...styles.botCard,
+                borderColor: cardBorder,
+                boxShadow: cardShadow,
+                opacity: isOn ? 1 : 0.78,
               }}
             >
-              <Power size={15} />
-              {bot.status === "ON" ? "Matikan Bot (OFF)" : "Nyalakan Bot (ON)"}
-            </button>
-          </div>
-        ))}
+              {/* Header Kartu */}
+              <div style={styles.cardHeader}>
+                <div>
+                  <div style={styles.nameRow}>
+                    <span
+                      style={{
+                        ...styles.statusDot,
+                        backgroundColor: isOn ? "#10b981" : "#64748b",
+                        boxShadow: isOn ? "0 0 10px #10b981" : "none",
+                      }}
+                    />
+                    <h2 style={styles.botName}>{bot.name}</h2>
+                  </div>
+                  <div style={styles.botSubtitle}>{meta.subtitle}</div>
+                </div>
+
+                {role === "ADMIN" && (
+                  <button
+                    onClick={() => handleToggleBot(bot.id)}
+                    style={{
+                      ...styles.pillToggle,
+                      borderColor: isOn
+                        ? "rgba(16, 185, 129, 0.75)"
+                        : "rgba(148, 163, 184, 0.4)",
+                      color: isOn ? "#34d399" : "#cbd5e1",
+                      backgroundColor: isOn
+                        ? "rgba(16, 185, 129, 0.14)"
+                        : "rgba(30, 41, 59, 0.65)",
+                    }}
+                  >
+                    ⏻ {isOn ? "MATIKAN" : "NYALAKAN"}
+                  </button>
+                )}
+              </div>
+
+              {/* Inner Box Info (Beda Warna Gelap) */}
+              <div style={styles.innerBox}>
+                <div>
+                  <div style={styles.innerLabel}>MAGIC / PAIR</div>
+                  <div style={styles.innerValWhite}>
+                    {meta.magic} • {bot.pair}
+                  </div>
+                </div>
+                <div>
+                  <div style={styles.innerLabel}>AKUN</div>
+                  <div style={styles.innerValCyan}>{meta.account}</div>
+                </div>
+                <div>
+                  <div style={styles.innerLabel}>PRESET</div>
+                  <div style={styles.innerValAmber}>{meta.preset}</div>
+                </div>
+                <div>
+                  <div style={styles.innerLabel}>LOT / MAX SL</div>
+                  <div style={styles.innerValWhite}>{meta.lotSl}</div>
+                </div>
+              </div>
+
+              {/* Footer Kartu: Win Rate + Trades + PnL */}
+              <div style={styles.cardFooter}>
+                <div style={styles.winRateText}>
+                  Win Rate:{" "}
+                  <span style={{ color: "#38bdf8", fontWeight: 700 }}>
+                    {meta.winRate}
+                  </span>
+                  <span style={styles.tradeCount}> • {bot.trades} trade</span>
+                </div>
+                <div
+                  style={{
+                    ...styles.pnlText,
+                    color: pnl >= 0 ? "#34d399" : "#fb7185",
+                  }}
+                >
+                  {pnl >= 0
+                    ? `+$${pnl.toFixed(2)}`
+                    : `-$${Math.abs(pnl).toFixed(2)}`}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </section>
     </div>
   );
@@ -319,256 +376,266 @@ export default function JsodiqTerminal() {
 const styles = {
   page: {
     minHeight: "100vh",
-    background: "radial-gradient(circle at top, #0f172a 0%, #050811 65%)",
+    background:
+      "radial-gradient(circle at top left, #0a192f 0%, #050a14 55%, #04070e 100%)",
     color: "#e2e8f0",
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    padding: "24px",
-  },
-  loginPage: {
-    minHeight: "100vh",
-    background: "radial-gradient(circle at center, #0f172a 0%, #050811 70%)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "20px",
-    fontFamily: "system-ui, -apple-system, sans-serif",
-  },
-  loginCard: {
-    width: "100%",
-    maxWidth: "400px",
-    background: "#0b1120",
-    border: "1px solid #00f0ff44",
-    boxShadow: "0 0 30px rgba(0,240,255,0.12)",
-    borderRadius: "16px",
-    padding: "28px",
-    color: "#f8fafc",
-  },
-  brandBadge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "8px",
-    color: "#00f0ff",
-    fontWeight: 700,
-    fontSize: "13px",
-    letterSpacing: "1px",
-    marginBottom: "12px",
-  },
-  loginTitle: { margin: "0 0 6px", fontSize: "24px" },
-  loginSub: { margin: "0 0 20px", color: "#94a3b8", fontSize: "14px" },
-  input: {
-    width: "100%",
-    padding: "11px 12px",
-    borderRadius: "10px",
-    border: "1px solid #334155",
-    background: "#050811",
-    color: "#f8fafc",
-    marginBottom: "14px",
+    padding: "20px 24px 36px",
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
     boxSizing: "border-box",
   },
-  loginButtons: { display: "flex", flexDirection: "column", gap: "10px" },
-  btnUser: {
-    padding: "12px",
-    borderRadius: "10px",
-    border: "1px solid #334155",
-    background: "#1e293b",
-    color: "#e2e8f0",
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  btnAdmin: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "8px",
-    padding: "12px",
-    borderRadius: "10px",
-    border: "1px solid #00f0ff88",
-    background: "#00f0ff1f",
-    color: "#00f0ff",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  header: {
+  navbar: {
     display: "flex",
     flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: "16px",
-    marginBottom: "24px",
-    paddingBottom: "16px",
-    borderBottom: "1px solid #1e293b",
+    gap: 14,
+    padding: "12px 16px",
+    marginBottom: 20,
+    backgroundColor: "rgba(9, 16, 30, 0.85)",
+    border: "1px solid rgba(34, 211, 238, 0.25)",
+    borderRadius: 14,
+    boxShadow: "0 0 20px rgba(6, 182, 212, 0.12)",
+  },
+  navLeft: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+  },
+  iconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(6, 182, 212, 0.14)",
+    border: "1px solid rgba(34, 211, 238, 0.55)",
+    color: "#22d3ee",
+    fontWeight: 800,
+    fontSize: 15,
+    boxShadow: "0 0 12px rgba(34, 211, 238, 0.28)",
   },
   brandRow: {
     display: "flex",
     alignItems: "center",
-    gap: "10px",
+    gap: 10,
     flexWrap: "wrap",
   },
-  title: { margin: 0, fontSize: "22px", letterSpacing: "0.8px" },
-  subtitle: { margin: "4px 0 0", color: "#94a3b8", fontSize: "13px" },
-  badgeAdmin: {
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#00f0ff22",
-    color: "#00f0ff",
-    border: "1px solid #00f0ff55",
+  brandTitle: {
+    margin: 0,
+    fontSize: 20,
+    fontWeight: 800,
+    letterSpacing: 0.6,
+    color: "#e2f1ff",
   },
-  badgeUser: {
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#334155",
-    color: "#cbd5e1",
+  brandSub: {
+    fontSize: 11.5,
+    color: "#94a3b8",
+    marginTop: 2,
   },
-  badgeOnline: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "4px",
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#00ff9d22",
-    color: "#00ff9d",
-    border: "1px solid #00ff9d55",
+  liveBadge: {
+    fontSize: 10.5,
+    fontWeight: 800,
+    padding: "2px 9px",
+    borderRadius: 999,
+    border: "1px solid",
+    letterSpacing: 0.5,
   },
-  badgeOffline: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "4px",
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#ff4d6d22",
-    color: "#ff4d6d",
-    border: "1px solid #ff4d6d55",
-  },
-  headerActions: { display: "flex", gap: "10px" },
-  btnCloseAll: {
+  navRight: {
     display: "flex",
     alignItems: "center",
-    gap: "6px",
-    padding: "10px 14px",
-    borderRadius: "10px",
-    border: "1px solid #ff4d6d88",
-    background: "#ff4d6d22",
-    color: "#ff4d6d",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  navBtn: {
+    padding: "7px 13px",
+    borderRadius: 10,
+    border: "1px solid",
+    fontSize: 11.5,
     fontWeight: 700,
     cursor: "pointer",
   },
-  btnLogout: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    padding: "10px 14px",
-    borderRadius: "10px",
+  closeAllBtn: {
+    padding: "7px 13px",
+    borderRadius: 10,
+    border: "1px solid rgba(244, 63, 94, 0.55)",
+    backgroundColor: "rgba(244, 63, 94, 0.14)",
+    color: "#fda4af",
+    fontSize: 11.5,
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  adminPill: {
+    padding: "6px 12px",
+    borderRadius: 10,
+    border: "1px solid rgba(250, 204, 21, 0.55)",
+    backgroundColor: "rgba(250, 204, 21, 0.08)",
+    color: "#fde047",
+    fontSize: 11.5,
+    fontWeight: 800,
+    letterSpacing: 0.5,
+  },
+  logoutBtn: {
+    padding: "7px 12px",
+    borderRadius: 10,
     border: "1px solid #334155",
-    background: "#0f172a",
+    backgroundColor: "#0f172a",
     color: "#cbd5e1",
+    fontSize: 11.5,
+    fontWeight: 700,
     cursor: "pointer",
   },
-  statsGrid: {
+  summaryGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "16px",
-    marginBottom: "24px",
+    gap: 14,
+    marginBottom: 20,
   },
-  statCard: {
-    background: "#0b1120",
-    border: "1px solid #1e293b",
-    borderRadius: "14px",
-    padding: "18px",
+  summaryCard: {
+    backgroundColor: "rgba(11, 20, 36, 0.85)",
+    border: "1px solid rgba(51, 65, 85, 0.6)",
+    borderRadius: 14,
+    padding: "14px 18px",
   },
-  statLabel: {
+  summaryLabel: {
+    fontSize: 12,
+    color: "#94a3b8",
+    marginBottom: 6,
+  },
+  summaryValue: {
+    fontSize: 26,
+    fontWeight: 800,
+  },
+  rekapRow: {
     display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    color: "#94a3b8",
-    fontSize: "13px",
-    marginBottom: "10px",
+    gap: 8,
+    flexWrap: "wrap",
   },
-  statValue: { fontSize: "26px", fontWeight: 700 },
-  periodTabs: { display: "flex", gap: "6px", flexWrap: "wrap" },
-  tab: {
-    padding: "6px 12px",
-    borderRadius: "8px",
+  rekapBtn: {
+    padding: "5px 12px",
+    borderRadius: 8,
     border: "1px solid #334155",
-    background: "#050811",
+    backgroundColor: "#070d19",
     color: "#94a3b8",
-    cursor: "pointer",
-    fontSize: "12px",
-  },
-  tabActive: {
-    padding: "6px 12px",
-    borderRadius: "8px",
-    border: "1px solid #a78bfa",
-    background: "#a78bfa22",
-    color: "#c4b5fd",
-    cursor: "pointer",
-    fontSize: "12px",
+    fontSize: 11.5,
     fontWeight: 700,
+    cursor: "pointer",
+  },
+  rekapBtnActive: {
+    borderColor: "#a78bfa",
+    backgroundColor: "rgba(139, 92, 246, 0.25)",
+    color: "#ede9fe",
   },
   botGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-    gap: "16px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
+    gap: 16,
   },
   botCard: {
-    background: "#0b1120",
-    border: "1px solid #334155",
-    borderRadius: "14px",
-    padding: "18px",
+    backgroundColor: "rgba(12, 21, 38, 0.92)",
+    border: "1px solid",
+    borderRadius: 16,
+    padding: "18px 18px 16px",
     display: "flex",
     flexDirection: "column",
-    gap: "14px",
+    gap: 14,
+    transition: "all 0.2s ease",
   },
-  botHeader: {
+  cardHeader: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    gap: 10,
   },
-  botName: { fontWeight: 700, fontSize: "16px", color: "#f8fafc" },
-  botMeta: { fontSize: "12px", color: "#94a3b8", marginTop: "2px" },
-  statusOn: {
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#00ff9d22",
-    color: "#00ff9d",
-    border: "1px solid #00ff9d55",
-  },
-  statusOff: {
-    fontSize: "11px",
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: "999px",
-    background: "#ff4d6d22",
-    color: "#ff4d6d",
-    border: "1px solid #ff4d6d55",
-  },
-  botBody: { display: "flex", justifyContent: "space-between" },
-  metaLabel: { fontSize: "11px", color: "#64748b", marginBottom: "4px" },
-  botPnl: { fontSize: "18px", fontWeight: 700 },
-  botTrades: {
-    fontSize: "18px",
-    fontWeight: 700,
-    color: "#e2e8f0",
-    textAlign: "right",
-  },
-  btnToggle: {
+  nameRow: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    padding: "10px",
-    borderRadius: "10px",
+    gap: 8,
+  },
+  statusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: "50%",
+    display: "inline-block",
+    flexShrink: 0,
+  },
+  botName: {
+    margin: 0,
+    fontSize: 18,
+    fontWeight: 800,
+    color: "#f8fafc",
+  },
+  botSubtitle: {
+    fontSize: 12,
+    color: "#94a3b8",
+    marginTop: 4,
+  },
+  pillToggle: {
+    padding: "6px 12px",
+    borderRadius: 999,
     border: "1px solid",
-    fontWeight: 600,
-    fontSize: "13px",
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: 0.4,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  },
+  innerBox: {
+    backgroundColor: "#070d19",
+    border: "1px solid rgba(51, 65, 85, 0.45)",
+    borderRadius: 12,
+    padding: "12px 14px",
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "12px 16px",
+  },
+  innerLabel: {
+    fontSize: 10,
+    fontWeight: 700,
+    letterSpacing: 0.6,
+    color: "#64748b",
+    marginBottom: 4,
+  },
+  innerValWhite: {
+    fontSize: 13,
+    fontWeight: 700,
+    color: "#e2e8f0",
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+  },
+  innerValCyan: {
+    fontSize: 13,
+    fontWeight: 700,
+    color: "#38bdf8",
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+  },
+  innerValAmber: {
+    fontSize: 13,
+    fontWeight: 800,
+    color: "#fbbf24",
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+  },
+  cardFooter: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 2,
+  },
+  winRateText: {
+    fontSize: 12.5,
+    color: "#94a3b8",
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+  },
+  tradeCount: {
+    color: "#64748b",
+  },
+  pnlText: {
+    fontSize: 15.5,
+    fontWeight: 800,
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
   },
 };
