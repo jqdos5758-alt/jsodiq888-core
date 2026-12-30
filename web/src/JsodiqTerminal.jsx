@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-const BRIDGE_URL = "https://wet-steaks-melt-prjp.loca.lt";
+const BRIDGE_URL = "https://silly-cobras-tie-bxcn.loca.lt";
 
 const COMMON_HEADERS = {
   "Content-Type": "application/json",
